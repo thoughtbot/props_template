@@ -220,4 +220,140 @@ RSpec.describe "Props::Template deferment placeholders" do
       }
     })
   end
+  it "passes a failed value along with the deferment" do
+    json = render(<<~PROPS)
+      json.outer do
+        json.inner(defer: [:auto, placeholder: {status: 'pending'}, failed: {status: 'failed'}]) do
+          json.foo 'bar'
+        end
+      end
+
+      json.deferred json.deferred!
+    PROPS
+
+    expect(json).to eql_json({
+      outer: {
+        inner: {status: "pending"}
+      },
+      deferred: [
+        {url: "/some_url?props_at=outer.inner", path: "outer.inner", type: "auto", failed: {status: "failed"}}
+      ]
+    })
+  end
+
+  it "passes a nil failed value when one is given" do
+    json = render(<<~PROPS)
+      json.outer do
+        json.inner(defer: [:auto, failed: nil]) do
+          json.foo 'bar'
+        end
+      end
+
+      json.deferred json.deferred!
+    PROPS
+
+    expect(json).to eql_json({
+      outer: {
+        inner: {}
+      },
+      deferred: [
+        {url: "/some_url?props_at=outer.inner", path: "outer.inner", type: "auto", failed: nil}
+      ]
+    })
+  end
+
+  it "passes a failed value using an options object" do
+    json = render(<<~PROPS)
+      json.outer do
+        json.inner(Props::Options.new.defer(:auto, failed: [])) do
+          json.foo 'bar'
+        end
+      end
+
+      json.deferred json.deferred!
+    PROPS
+
+    expect(json).to eql_json({
+      outer: {
+        inner: {}
+      },
+      deferred: [
+        {url: "/some_url?props_at=outer.inner", path: "outer.inner", type: "auto", failed: []}
+      ]
+    })
+  end
+
+  it "calls a lambda failed value with each array element and merges in the key" do
+    json = render(<<~PROPS)
+      json.outer do
+        json.inner do
+          opts = {
+            defer: [:auto, failed: ->(item) { {title: item[:title], status: 'failed'} }],
+            key: :id
+          }
+          json.array! [{id: 1, title: 'a'}], opts do |item|
+            json.foo 'bar'
+          end
+        end
+      end
+
+      json.deferred json.deferred!
+    PROPS
+
+    expect(json).to eql_json({
+      outer: {
+        inner: [
+          {id: 1}
+        ]
+      },
+      deferred: [
+        {url: "/some_url?props_at=outer.inner.id%3D1", path: "outer.inner.id=1", type: "auto", failed: {title: "a", status: "failed", id: 1}}
+      ]
+    })
+  end
+
+  it "raises when a keyed array element has a failed value that isn't a Hash" do
+    expect {
+      render(<<~PROPS)
+        json.outer do
+          json.inner do
+            opts = {
+              defer: [:auto, failed: []],
+              key: :id
+            }
+            json.array! [{id: 1}], opts do |item|
+              json.foo 'bar'
+            end
+          end
+        end
+      PROPS
+    }.to raise_error(ActionView::Template::Error, /failed must be a Hash when key: is set/)
+  end
+  it "keeps the failed value when the deferment is part of a cached subtree" do
+    props = <<~PROPS
+      json.outer do
+        json.inner(cache: 'some_key') do
+          json.greeting(defer: [:auto, failed: {status: 'failed', items: [1]}]) do
+            json.foo 'hello world'
+          end
+        end
+      end
+
+      json.deferred json.deferred!
+    PROPS
+
+    expected = {
+      outer: {
+        inner: {
+          greeting: {}
+        }
+      },
+      deferred: [
+        {url: "/some_url?props_at=outer.inner.greeting", path: "outer.inner.greeting", type: "auto", failed: {status: "failed", items: [1]}}
+      ]
+    }
+
+    expect(render(props)).to eql_json(expected)
+    expect(render(props)).to eql_json(expected)
+  end
 end
