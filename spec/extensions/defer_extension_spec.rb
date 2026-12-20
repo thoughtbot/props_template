@@ -140,7 +140,7 @@ RSpec.describe "Props::Template" do
 
     expect(json).to eql_json({
       outer: {
-        inner: nil
+        inner: {}
       },
       deferred: [
         {url: "/some_url?props_at=outer.inner", path: "outer.inner", type: "auto", successAction: "SUCCESS", failAction: "FAIL"}

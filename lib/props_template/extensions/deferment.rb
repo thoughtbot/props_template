@@ -25,17 +25,19 @@ module Props
       return if !options[:defer]
 
       _, rest = [*options[:defer]]
-      rest ||= {
-        placeholder: {}
-      }
+      rest ||= {}
 
-      placeholder = rest[:placeholder]
+      placeholder = rest.fetch(:placeholder, {})
       success_action = rest[:success_action]
       fail_action = rest[:fail_action]
+      keyed_element = key && val
 
-      if type.to_sym == :auto && key && val
-        placeholder = {}
-        placeholder[key] = val
+      if keyed_element
+        if !placeholder.is_a?(Hash)
+          raise ArgumentError.new("placeholder must be a Hash when key: is set")
+        end
+
+        placeholder = placeholder.merge(key => val)
       end
 
       request_path = @base.context.controller.request.fullpath
