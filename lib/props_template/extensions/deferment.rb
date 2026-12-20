@@ -29,8 +29,6 @@ module Props
 
       placeholder = rest.fetch(:placeholder, {})
       placeholder = placeholder.call(item) if placeholder.is_a?(Proc)
-      success_action = rest[:success_action]
-      fail_action = rest[:fail_action]
       keyed_element = key && val
 
       if keyed_element
@@ -55,10 +53,6 @@ module Props
         path: path,
         type: type.to_s
       }
-
-      # camelize for JS land
-      deferral[:successAction] = success_action if success_action
-      deferral[:failAction] = fail_action if fail_action
 
       @deferred.push(deferral)
 
