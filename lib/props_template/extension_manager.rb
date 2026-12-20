@@ -49,7 +49,7 @@ module Props
       deferment_type = @deferment.extract_deferment_type(options, item_context) if !@deferment.disabled
 
       if deferment_type
-        placeholder = @deferment.handle(options, deferment_type, key, val)
+        placeholder = @deferment.handle(options, deferment_type, key, val, item_context)
         base.stream.push_value(placeholder)
         @fragment.handle(options, item_context)
       else

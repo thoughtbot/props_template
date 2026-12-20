@@ -21,13 +21,14 @@ module Props
       (Proc === type) ? type.call(item) : type
     end
 
-    def handle(options, type, key, val)
+    def handle(options, type, key, val, item = nil)
       return if !options[:defer]
 
       _, rest = [*options[:defer]]
       rest ||= {}
 
       placeholder = rest.fetch(:placeholder, {})
+      placeholder = placeholder.call(item) if placeholder.is_a?(Proc)
       success_action = rest[:success_action]
       fail_action = rest[:fail_action]
       keyed_element = key && val

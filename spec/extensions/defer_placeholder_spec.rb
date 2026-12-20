@@ -107,4 +107,117 @@ RSpec.describe "Props::Template deferment placeholders" do
       PROPS
     }.to raise_error(ActionView::Template::Error, /placeholder must be a Hash when key: is set/)
   end
+  it "calls a lambda placeholder with each array element" do
+    json = render(<<~PROPS)
+      json.outer do
+        json.inner do
+          opts = {
+            defer: [:auto, placeholder: ->(item) { {title: item[:title]} }]
+          }
+          json.array! [{title: 'a'}, {title: 'b'}], opts do |item|
+            json.foo 'bar'
+          end
+        end
+      end
+
+      json.deferred json.deferred!
+    PROPS
+
+    expect(json).to eql_json({
+      outer: {
+        inner: [
+          {title: "a"},
+          {title: "b"}
+        ]
+      },
+      deferred: [
+        {url: "/some_url?props_at=outer.inner.0", path: "outer.inner.0", type: "auto"},
+        {url: "/some_url?props_at=outer.inner.1", path: "outer.inner.1", type: "auto"}
+      ]
+    })
+  end
+
+  it "merges the key into a lambda placeholder's result" do
+    json = render(<<~PROPS)
+      json.outer do
+        json.inner do
+          opts = {
+            defer: [:auto, placeholder: ->(item) { {title: item[:title], status: 'pending'} }],
+            key: :id
+          }
+          json.array! [{id: 1, title: 'a'}], opts do |item|
+            json.foo 'bar'
+          end
+        end
+      end
+
+      json.deferred json.deferred!
+    PROPS
+
+    expect(json).to eql_json({
+      outer: {
+        inner: [
+          {title: "a", status: "pending", id: 1}
+        ]
+      },
+      deferred: [
+        {url: "/some_url?props_at=outer.inner.id%3D1", path: "outer.inner.id=1", type: "auto"}
+      ]
+    })
+  end
+
+  it "allows a lambda placeholder to return an array for elements without a key" do
+    json = render(<<~PROPS)
+      json.outer do
+        json.inner do
+          opts = {
+            defer: [:auto, placeholder: ->(item) { [] }]
+          }
+          json.array! [1], opts do |item|
+            json.foo 'bar'
+          end
+        end
+      end
+    PROPS
+
+    expect(json).to eql_json({
+      outer: {
+        inner: [[]]
+      }
+    })
+  end
+
+  it "raises when a keyed lambda placeholder returns something other than a Hash" do
+    expect {
+      render(<<~PROPS)
+        json.outer do
+          json.inner do
+            opts = {
+              defer: [:auto, placeholder: ->(item) { [] }],
+              key: :id
+            }
+            json.array! [{id: 1}], opts do |item|
+              json.foo 'bar'
+            end
+          end
+        end
+      PROPS
+    }.to raise_error(ActionView::Template::Error, /placeholder must be a Hash when key: is set/)
+  end
+
+  it "calls a lambda placeholder with nil outside of an array" do
+    json = render(<<~PROPS)
+      json.outer do
+        json.inner(defer: [:auto, placeholder: ->(item) { {item: item} }]) do
+          json.foo 'bar'
+        end
+      end
+    PROPS
+
+    expect(json).to eql_json({
+      outer: {
+        inner: {item: nil}
+      }
+    })
+  end
 end
